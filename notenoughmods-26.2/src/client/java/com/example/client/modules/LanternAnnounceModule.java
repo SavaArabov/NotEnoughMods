@@ -18,6 +18,7 @@ public class LanternAnnounceModule extends Module {
     private boolean inTunnels = false;
     private long showUntil = 0;
     private int tickCounter = 0;
+    private String lastDebug = "";
 
     public LanternAnnounceModule() {
         super("lantern_announce", "Lantern Announce",
@@ -39,6 +40,7 @@ public class LanternAnnounceModule extends Module {
             boolean now = isInGlaciteTunnels(client);
             if (now && !inTunnels && isEnabled()) {
                 showUntil = System.currentTimeMillis() + SHOW_MS;
+                client.player.sendSystemMessage(Component.literal("Lantern Announce: entered Glacite Tunnels"));
             }
             inTunnels = now;
         });
@@ -64,12 +66,24 @@ public class LanternAnnounceModule extends Module {
     }
 
     private boolean isInGlaciteTunnels(Minecraft client) {
+        boolean found = false;
         for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
             Component name = info.getTabListDisplayName();
-            if (name != null && name.getString().contains("Glacite Tunnels")) {
-                return true;
+            if (name == null) {
+                continue;
+            }
+            String text = name.getString();
+            String lower = text.toLowerCase();
+            if (lower.contains("area") || lower.contains("glacite")) {
+                if (!text.equals(lastDebug)) {
+                    lastDebug = text;
+                    client.player.sendSystemMessage(Component.literal("Lantern debug: [" + text + "]"));
+                }
+                if (lower.contains("glacite tunnels")) {
+                    found = true;
+                }
             }
         }
-        return false;
+        return found;
     }
 }
