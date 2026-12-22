@@ -2,12 +2,9 @@ package com.example.client.modules;
 
 import com.example.client.Module;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
@@ -15,15 +12,10 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
 public class LanternAnnounceModule extends Module {
-    private static final String TEXT = "LANTERN";
-    private static final float SCALE = 8.0f;
-    private static final long SHOW_MS = 3000;
+    private static final String TEXT = "\u00A7e\u00A7lLANTERN";
 
     private boolean inTunnels = false;
-    private boolean startedPrinted = false;
-    private long showUntil = 0;
     private int tickCounter = 0;
-    private String lastSidebar = null;
 
     public LanternAnnounceModule() {
         super("lantern_announce", "Lantern Announce",
@@ -38,49 +30,20 @@ public class LanternAnnounceModule extends Module {
                 return;
             }
 
-            if (!startedPrinted) {
-                startedPrinted = true;
-                client.player.sendSystemMessage(Component.literal("Lantern debug: module running"));
-            }
-
+            // Check the scoreboard twice per second
             if (++tickCounter < 10) {
                 return;
             }
             tickCounter = 0;
 
-            String sidebar = readSidebar(client);
-
-            // Debug: prints all sidebar lines whenever they change
-            if (!sidebar.equals(lastSidebar)) {
-                lastSidebar = sidebar;
-                client.player.sendSystemMessage(Component.literal("Lantern debug: sidebar [" + sidebar + "]"));
-            }
-
-            boolean now = sidebar.toLowerCase().contains("glacite tunnels");
+            boolean now = readSidebar(client).toLowerCase().contains("glacite tunnels");
             if (now && !inTunnels && isEnabled()) {
-                showUntil = System.currentTimeMillis() + SHOW_MS;
+                // fade in 0 ticks, stay 40 ticks (2 seconds), fade out 10 ticks
+                client.gui.setTimes(0, 40, 10);
+                client.gui.setTitle(Component.literal(TEXT));
             }
             inTunnels = now;
         });
-
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.SUBTITLES,
-                Identifier.fromNamespaceAndPath("notenoughmods", "lantern_announce"),
-                (graphics, delta) -> {
-                    if (!isEnabled() || System.currentTimeMillis() > showUntil) {
-                        return;
-                    }
-                    Minecraft client = Minecraft.getInstance();
-                    int sw = client.getWindow().getGuiScaledWidth();
-                    int sh = client.getWindow().getGuiScaledHeight();
-                    int textWidth = client.font.width(TEXT);
-
-                    graphics.pose().pushMatrix();
-                    graphics.pose().translate(sw / 2.0f, sh / 3.0f);
-                    graphics.pose().scale(SCALE, SCALE);
-                    graphics.text(client.font, Component.literal(TEXT), -textWidth / 2, -4, 0xFFFFFF55);
-                    graphics.pose().popMatrix();
-                });
     }
 
     /** Returns all sidebar lines joined with " | ". */
@@ -88,7 +51,7 @@ public class LanternAnnounceModule extends Module {
         Scoreboard board = client.level.getScoreboard();
         Objective sidebar = board.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (sidebar == null) {
-            return "no sidebar";
+            return "";
         }
         StringBuilder sb = new StringBuilder();
         for (PlayerScoreEntry entry : board.listPlayerScores(sidebar)) {
