@@ -20,9 +20,10 @@ public class LanternAnnounceModule extends Module {
     private static final long SHOW_MS = 3000;
 
     private boolean inTunnels = false;
+    private boolean startedPrinted = false;
     private long showUntil = 0;
     private int tickCounter = 0;
-    private String lastLocation = "";
+    private String lastSidebar = null;
 
     public LanternAnnounceModule() {
         super("lantern_announce", "Lantern Announce",
@@ -36,20 +37,26 @@ public class LanternAnnounceModule extends Module {
                 inTunnels = false;
                 return;
             }
+
+            if (!startedPrinted) {
+                startedPrinted = true;
+                client.player.sendSystemMessage(Component.literal("Lantern debug: module running"));
+            }
+
             if (++tickCounter < 10) {
                 return;
             }
             tickCounter = 0;
 
-            String location = findLocationLine(client);
+            String sidebar = readSidebar(client);
 
-            // Debug: prints the location line whenever it changes
-            if (!location.equals(lastLocation)) {
-                lastLocation = location;
-                client.player.sendSystemMessage(Component.literal("Lantern debug: location [" + location + "]"));
+            // Debug: prints all sidebar lines whenever they change
+            if (!sidebar.equals(lastSidebar)) {
+                lastSidebar = sidebar;
+                client.player.sendSystemMessage(Component.literal("Lantern debug: sidebar [" + sidebar + "]"));
             }
 
-            boolean now = location.toLowerCase().contains("glacite tunnels");
+            boolean now = sidebar.toLowerCase().contains("glacite tunnels");
             if (now && !inTunnels && isEnabled()) {
                 showUntil = System.currentTimeMillis() + SHOW_MS;
             }
@@ -76,23 +83,28 @@ public class LanternAnnounceModule extends Module {
                 });
     }
 
-    /** Returns the sidebar line with the location pin (the line that holds the area name). */
-    private String findLocationLine(Minecraft client) {
+    /** Returns all sidebar lines joined with " | ". */
+    private String readSidebar(Minecraft client) {
         Scoreboard board = client.level.getScoreboard();
         Objective sidebar = board.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (sidebar == null) {
-            return "";
+            return "no sidebar";
         }
+        StringBuilder sb = new StringBuilder();
         for (PlayerScoreEntry entry : board.listPlayerScores(sidebar)) {
             String owner = entry.owner();
             PlayerTeam team = board.getPlayersTeam(owner);
             String line = team != null
                     ? PlayerTeam.formatNameForTeam(team, Component.literal(owner)).getString()
                     : owner;
-            if (line.contains("\u23E3")) { // the location pin symbol
-                return line.trim();
+            line = line.trim();
+            if (!line.isEmpty()) {
+                if (sb.length() > 0) {
+                    sb.append(" | ");
+                }
+                sb.append(line);
             }
         }
-        return "";
+        return sb.toString();
     }
 }
