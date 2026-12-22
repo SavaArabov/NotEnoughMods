@@ -39,8 +39,8 @@ public class LanternAnnounceModule extends Module {
             boolean now = readSidebar(client).toLowerCase().contains("glacite tunnels");
             if (now && !inTunnels && isEnabled()) {
                 // fade in 0 ticks, stay 40 ticks (2 seconds), fade out 10 ticks
-                client.gui.setTimes(0, 40, 10);
-                client.gui.setTitle(Component.literal(TEXT));
+                client.gui.hud.setTimes(0, 40, 10);
+                client.gui.hud.setTitle(Component.literal(TEXT));
             }
             inTunnels = now;
         });
