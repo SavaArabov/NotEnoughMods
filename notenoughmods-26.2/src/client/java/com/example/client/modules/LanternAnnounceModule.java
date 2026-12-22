@@ -6,9 +6,13 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 
 public class LanternAnnounceModule extends Module {
     private static final String TEXT = "LANTERN";
@@ -18,7 +22,7 @@ public class LanternAnnounceModule extends Module {
     private boolean inTunnels = false;
     private long showUntil = 0;
     private int tickCounter = 0;
-    private String lastDebug = "";
+    private String lastLocation = "";
 
     public LanternAnnounceModule() {
         super("lantern_announce", "Lantern Announce",
@@ -28,19 +32,26 @@ public class LanternAnnounceModule extends Module {
     @Override
     public void init(KeyMapping.Category category) {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.getConnection() == null) {
+            if (client.player == null || client.level == null) {
                 inTunnels = false;
                 return;
             }
-            if (++tickCounter < 20) {
+            if (++tickCounter < 10) {
                 return;
             }
             tickCounter = 0;
 
-            boolean now = isInGlaciteTunnels(client);
+            String location = findLocationLine(client);
+
+            // Debug: prints the location line whenever it changes
+            if (!location.equals(lastLocation)) {
+                lastLocation = location;
+                client.player.sendSystemMessage(Component.literal("Lantern debug: location [" + location + "]"));
+            }
+
+            boolean now = location.toLowerCase().contains("glacite tunnels");
             if (now && !inTunnels && isEnabled()) {
                 showUntil = System.currentTimeMillis() + SHOW_MS;
-                client.player.sendSystemMessage(Component.literal("Lantern Announce: entered Glacite Tunnels"));
             }
             inTunnels = now;
         });
@@ -65,25 +76,23 @@ public class LanternAnnounceModule extends Module {
                 });
     }
 
-    private boolean isInGlaciteTunnels(Minecraft client) {
-        boolean found = false;
-        for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
-            Component name = info.getTabListDisplayName();
-            if (name == null) {
-                continue;
-            }
-            String text = name.getString();
-            String lower = text.toLowerCase();
-            if (lower.contains("area") || lower.contains("glacite")) {
-                if (!text.equals(lastDebug)) {
-                    lastDebug = text;
-                    client.player.sendSystemMessage(Component.literal("Lantern debug: [" + text + "]"));
-                }
-                if (lower.contains("glacite tunnels")) {
-                    found = true;
-                }
+    /** Returns the sidebar line with the location pin (the line that holds the area name). */
+    private String findLocationLine(Minecraft client) {
+        Scoreboard board = client.level.getScoreboard();
+        Objective sidebar = board.getDisplayObjective(DisplaySlot.SIDEBAR);
+        if (sidebar == null) {
+            return "";
+        }
+        for (PlayerScoreEntry entry : board.listPlayerScores(sidebar)) {
+            String owner = entry.owner();
+            PlayerTeam team = board.getPlayersTeam(owner);
+            String line = team != null
+                    ? PlayerTeam.formatNameForTeam(team, Component.literal(owner)).getString()
+                    : owner;
+            if (line.contains("\u23E3")) { // the location pin symbol
+                return line.trim();
             }
         }
-        return found;
+        return "";
     }
 }
